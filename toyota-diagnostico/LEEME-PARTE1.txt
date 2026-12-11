@@ -1,0 +1,20 @@
+PARTE 1 - Seguridad, JWT, auditoria base, administrador inicial y health
+
+Extrae este zip sobre la carpeta del proyecto (toyota-diagnostico), aceptando reemplazar:
+  - .env.example
+  - docker-compose.yml
+  - backend/pom.xml
+  - backend/src/main/resources/application.yml
+Tu archivo .env NO se toca: agrega ahi JWT_SECRET y BOOTSTRAP_ADMIN_* (ver .env.example).
+
+Archivos nuevos:
+  - backend/src/main/resources/db/migration/V2__ajustes_fase1.sql
+  - backend/src/main/java/com/toyota/diagnostico/{domain,application,infrastructure,presentation}/...
+  - backend/src/test/java/com/toyota/diagnostico/AuthIntegrationTest.java
+
+No modifiques V1__esquema_base.sql (Flyway guarda su checksum).
+
+En IntelliJ, variables de entorno de la configuracion de ejecucion (separadas por ;):
+  DB_PASSWORD=...;JWT_SECRET=...;BOOTSTRAP_ADMIN_USERNAME=...;BOOTSTRAP_ADMIN_PASSWORD=...;BOOTSTRAP_ADMIN_EMAIL=...
+Generar JWT_SECRET (PowerShell):
+  -join ((1..48) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
