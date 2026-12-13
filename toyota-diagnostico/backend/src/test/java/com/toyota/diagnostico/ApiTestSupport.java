@@ -17,6 +17,8 @@ import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+
 /** Utilidades comunes para las pruebas de integración de la API. */
 abstract class ApiTestSupport {
 
@@ -40,7 +42,7 @@ abstract class ApiTestSupport {
             builder.contentType(MediaType.APPLICATION_JSON).content(body);
         }
         String content = mvc.perform(builder).andExpect(status().is(expected))
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return content.isBlank() ? null : mapper.readTree(content);
     }
 
@@ -104,7 +106,7 @@ abstract class ApiTestSupport {
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return mapper.readTree(content).get("id").asText();
     }
 
