@@ -1,0 +1,29 @@
+{
+ "manuales": [
+  {
+   "id": "loto-demo",
+   "archivo": "loto-demo.json",
+   "version": 1
+  },
+  {
+   "id": "diagnostico-demo",
+   "archivo": "diagnostico-demo.json",
+   "version": 1
+  },
+  {
+   "id": "inspeccion-demo",
+   "archivo": "inspeccion-demo.json",
+   "version": 1
+  },
+  {
+   "id": "fluidos-demo",
+   "archivo": "fluidos-demo.json",
+   "version": 1
+  },
+  {
+   "id": "electrico-demo",
+   "archivo": "electrico-demo.json",
+   "version": 1
+  }
+ ]
+}

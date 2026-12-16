@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, qs } from './api.js'
 import { Brand } from './App.jsx'
 import { Engine } from './Engine.jsx'
+import { Admin } from './Admin.jsx'
+import { ChatBot } from './ChatBot.jsx'
 
 const R = { TEC: 'TECNICO_MANTENIMIENTO', ESP: 'ESPECIALISTA_TECNICO', SUP: 'SUPERVISOR_PLANTA', DOC: 'ADMINISTRADOR_DOCUMENTAL' }
 const ROLE_LABEL = { TECNICO_MANTENIMIENTO: 'Técnico de mantenimiento', ESPECIALISTA_TECNICO: 'Especialista técnico', SUPERVISOR_PLANTA: 'Supervisor de planta', ADMINISTRADOR_DOCUMENTAL: 'Admin. documental', ADMINISTRADOR_PLATAFORMA: 'Admin. de plataforma', AUDITOR_SEGURIDAD: 'Auditor de seguridad' }
@@ -23,11 +25,16 @@ function useToast() {
 }
 
 /* ---------- Columna izquierda: base de conocimiento ---------- */
-function Knowledge() {
+function Knowledge({ user }) {
+  // El Administrador de Plataforma no tiene acceso a documentos (el backend responde 403)
+  const canViewDocs = user.roles.some((r) => r !== 'ADMINISTRADOR_PLATAFORMA')
   const [docs, setDocs] = useState(null)
   const [q, setQ] = useState('')
   const [err, setErr] = useState('')
-  useEffect(() => { api('/documents' + qs({ size: 100, sortBy: 'title' })).then((p) => setDocs(p.content)).catch((e) => setErr(e.message)) }, [])
+  useEffect(() => {
+    if (!canViewDocs) return
+    api('/documents' + qs({ size: 100, sortBy: 'title' })).then((p) => setDocs(p.content)).catch((e) => setErr(e.message))
+  }, [canViewDocs])
   const groups = useMemo(() => {
     const g = {}
     ;(docs || []).filter((d) => !q || `${d.title} ${d.code}`.toLowerCase().includes(q.toLowerCase())).forEach((d) => (g[d.docType] ||= []).push(d))
@@ -36,10 +43,11 @@ function Knowledge() {
   return (
     <aside className="panel">
       <h2 className="ptitle">Base de conocimiento</h2>
-      <input className="search" placeholder="Filtrar documentos…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="search" placeholder="Filtrar documentos…" value={q} onChange={(e) => setQ(e.target.value)} disabled={!canViewDocs} />
       <div className="scroll">
-        {err && <div className="alert err">{err}</div>}
-        {!docs && !err && <p className="muted">Cargando documentos…</p>}
+        {!canViewDocs && <p className="muted">Tu rol administra la plataforma y no tiene acceso a la base de conocimiento.</p>}
+        {canViewDocs && err && <div className="alert err">{err}</div>}
+        {canViewDocs && !docs && !err && <p className="muted">Cargando documentos…</p>}
         {docs && !docs.length && <p className="muted">Aún no hay documentos registrados. El administrador documental puede registrar el primero.</p>}
         {Object.entries(groups).map(([t, list]) => (
           <details key={t} open>
@@ -223,6 +231,9 @@ export function Workspace({ user, onLogout }) {
   const [online, setOnline] = useState(null); const [creating, setCreating] = useState(false)
   const isCaseRole = [R.TEC, R.ESP, R.SUP].some((r) => user.roles.includes(r))
   const canCreate = user.roles.includes(R.TEC)
+  const isAdmin = user.roles.includes('ADMINISTRADOR_PLATAFORMA')
+  const hasWork = isCaseRole || user.roles.some((r) => r !== 'ADMINISTRADOR_PLATAFORMA')
+  const [view, setView] = useState(isAdmin ? 'admin' : 'work')
 
   const loadList = useCallback(() => {
     if (!isCaseRole) return
@@ -244,13 +255,17 @@ export function Workspace({ user, onLogout }) {
     <div className="app">
       <header className="bar-top">
         <Brand />
-        <input className="gsearch" placeholder="Buscar consultas por síntoma o código…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar consultas" />
+        {view === 'work' ? (
+            <input className="gsearch" placeholder="Buscar consultas por síntoma o código…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar consultas" />
+        ) : <span className="gsearch-gap" />}
         <span className={`conn ${online ? 'on' : 'off'}`}>{online === null ? 'Conectando…' : online ? 'Conectado al servidor' : 'Sin conexión'}</span>
         <div className="who"><b>{user.fullName}</b><small>{user.roles.map((r) => ROLE_LABEL[r] || r).join(', ')}</small></div>
+        {isAdmin && hasWork && <button className="btn sm" onClick={() => setView(view === 'admin' ? 'work' : 'admin')}>{view === 'admin' ? 'Ir a consultas' : 'Administración'}</button>}
         <button className="btn ghost sm" onClick={onLogout}>Cerrar sesión</button>
       </header>
+      {view === 'admin' ? <Admin toast={toast} /> : (
       <main className="cols">
-        <Knowledge />
+        <Knowledge user={user} />
         <section className="panel">
           <h2 className="ptitle">Asistente de diagnóstico</h2>
           {isCaseRole ? (
@@ -268,11 +283,13 @@ export function Workspace({ user, onLogout }) {
               {canCreate && <div className="composer"><span className="muted">Describe la falla con síntomas, códigos y contexto.</span><button className="btn primary" onClick={() => setCreating(true)}>Nueva consulta técnica</button></div>}
             </>
           ) : (
-            <div className="empty"><h3>Tu rol no gestiona consultas</h3><p>Con el rol de {user.roles.map((r) => ROLE_LABEL[r] || r).join(', ')} puedes consultar la base de conocimiento. Las consultas las atienden técnicos, especialistas y supervisores.</p></div>
+            <div className="empty"><h3>Tu rol no gestiona consultas</h3><p>Con el rol de {user.roles.map((r) => ROLE_LABEL[r] || r).join(', ')} no atiendes consultas técnicas. Las atienden técnicos, especialistas y supervisores.</p></div>
           )}
         </section>
         <Viewer c={creating ? null : detail} dash={dash} toast={toast} />
       </main>
+      )}
+      <ChatBot user = {user} />
       {toastMsg && <div className={`toast ${toastMsg.kind}`} role="status">{toastMsg.msg}</div>}
     </div>
   )
